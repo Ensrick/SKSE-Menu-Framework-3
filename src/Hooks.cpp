@@ -84,7 +84,14 @@ void Hooks::RenderUIHook::install() {
     auto& trampoline = SKSE::GetTrampoline();
     originalFunction1 = trampoline.write_call<5>(REL::RelocationID(35556, 36555, 35556).address() + REL::Relocate(0x3ab, 0x371, 0x355), thunk1);
     SKSE::AllocTrampoline(14);
-    originalFunction2 = trampoline.write_call<5>(REL::RelocationID(38085, 39039).address() + REL::Relocate(0x19a, 0x19a, 0x3FC), thunk2);
+    // 1.7.99's recompile moved this call site (the other three hooks' displacements
+    // are unchanged): 39039 resolves to 0x6E49C0 where the E8 call to the draw
+    // function (AL id 82084, same callee as the RenderUI1 site) now sits at +0x1A0;
+    // +0x19A lands mid-instruction and crashes (upstream issue #16).
+    originalFunction2 = trampoline.write_call<5>(
+        REL::RelocationID(38085, 39039).address() +
+            REL::Relocate(0x19a, REL::Module::get().version() >= SKSE::RUNTIME_SSE_1_7_99 ? 0x1A0 : 0x19a, 0x3FC),
+        thunk2);
 }
 
 void Hooks::ProcessInputQueueHook::install() {
